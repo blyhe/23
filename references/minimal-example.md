@@ -42,8 +42,11 @@ PNG 和 PDF 是二进制文件，不随包提供；按上面的命令可以重�
 
 ```powershell
 python figure_to_svg.py 原图.pdf --page 1 --dpi 150 --out original.svg --report convert.json
+# 编辑前按任务授权、原框和相邻受保护元素冻结 plan.json，再编辑得到 edited.svg。
+# 以下量测仅用于诊断。
 python figure_to_svg.py --measure edited.svg --dpi 150
 python check_edit.py original.svg edited.svg plan.json
+python check_overlap.py edited.svg --pdf edited.pdf --min-font-pt 6 --render-dpi 144
 ```
 
-`plan.json` 的 `regions` 取被改文字原框与新框的并集外扩 6 像素，`allowed_ids` 只列被改的文字 ID，`resolution` 用 `convert.json` 的 `resolution_px`，`units` 为 `px`。通过标准是 `ok` 为 true 且 `pixels.outside` 为 0。
+冻结计划的 `regions` 只含预先授权的区域，`allowed_ids` 只列获准修改的文字 ID，`resolution` 用 `convert.json` 的 `resolution_px`，`units` 为 `px`。通过标准是 `ok` 为 true 且 `pixels.outside` 为 0。

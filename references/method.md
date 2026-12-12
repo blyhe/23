@@ -1,6 +1,6 @@
 # 使用与方法说明
 
-与 `SKILL.md` 同版本 1.5。`SKILL.md` 是执行时的操作指令，本文件是完整的方法说明，供核对流程、字段、限制或自查时查阅。两者冲突时以 `SKILL.md` 为准，并同步修订。
+与 `SKILL.md` 同版本 1.6。`SKILL.md` 是执行时的操作指令，本文件是完整的方法说明，供核对流程、字段、限制或自查时查阅。两者冲突时以 `SKILL.md` 为准，并同步修订。
 
 ## 1. 适用场景与不适用
 
@@ -36,9 +36,10 @@
 | 材料用词 | 画法 | 使用条件 |
 |---|---|---|
 | 促进、激活、增强 | 指向目标的开口箭头，标“促进” | 材料明确正向影响 |
-| 抑制、阻断、下调 | 目标端 T 形终点，标“抑制” | 材料明确抑制 |
+| 抑制、阻断 | 目标端 T 形终点，按材料标注 | 材料明确抑制作用 |
+| 下调、降低 | 写明指标、变化方向和条件 | 单有表达量或活性下降的观察不足以画抑制边 |
 | 磷酸化、泛素化等修饰 | 有向边，边上写材料给出的修饰类型 | 材料明确修饰 |
-| 结合、相互作用、复合物形成 | 无箭头连线，标“结合” | 材料只支持结合或共现 |
+| 结合、相互作用、复合物形成 | 分别标注材料支持的关系原文 | 直接结合须有明确证据，一般相互作用或同属复合物不足以断定直接结合 |
 | 募集、招募 | 有向边，标“募集”，方向按材料 | 材料明确募集 |
 | 转运、进入、输出 | 同一实体在两个区室各画一次，实心箭头连接并标“转运”；同图另有流向时改用空心箭头 | 材料明确方向 |
 | 降解 | 有向边，标“降解”，产物端写材料给出的产物 | 材料明确降解 |
@@ -54,12 +55,12 @@
 | 工具 | 用法 | 说明 |
 |---|---|---|
 | `figure_to_svg.py` | `python figure_to_svg.py 原图.pdf --page N [--clip x0,y0,x1,y1] --dpi 150 --out original.svg --report convert.json` | 页码从 1 起，裁切用 PDF 点。报告含 `resolution_px`、`labels`（每个文字的 ID、内容、像素包围框）、`fidelity_vs_source`（与原页的差异像素数和比例） |
-| `figure_to_svg.py --measure` | `python figure_to_svg.py --measure edited.svg --dpi 150` | 量出已有 SVG 中每个文字的像素包围框，用于确定编辑区域 |
+| `figure_to_svg.py --measure` | `python figure_to_svg.py --measure edited.svg --dpi 150` | 量出已有 SVG 中每个文字的像素包围框，改后仅用于诊断越界。编辑前按任务授权、底稿包围框和可用空间冻结 `plan.json` 的 ID、区域、单位和分辨率，验收时沿用该计划，不得按改后框扩区 |
 | `check_edit.py` | `python check_edit.py 原稿.svg 新稿.svg plan.json` | `plan` 为 `{"allowed_ids":[...],"resolution":[宽,高],"units":"px","regions":[[左,上,右,下]]}`。矩形右、下边不计入，只授权完全落在矩形内的像素。报告 `pixels` 的 `inside`、`outside`、`authorized` |
 | `diagram.py` | `compile` / `check` / `publish` / `check-publish SPEC SVG` | 见第 6 节 |
 | `check_points.py` | `python check_points.py 原表.csv 图.svg mapping.json`；`--example-mapping` 给出参数样式 | 只适用于无变换的线性圆点图 |
-| `check_legend.py` | `python check_legend.py mapping.json 图.svg` | `mapping` 为 `{"legend":{"group":"legend","entries":[{"id":"legend-类别","label":"文字","color":"#1f77b4"}]},"marks":[{"prefix":"bar-","color_attr":"fill"}]}`。核对图例文字与颜色、标记颜色是否都在图例内、图例颜色是否都有标记。只读 SVG 属性，不渲染 |
-| `check_overlap.py` | `python check_overlap.py figure.svg [--pdf figure.pdf] [--min-font-pt 6] [--overlap-ratio 0.3]` | 报告文字重叠、越出画布和过小的片段。优先读 PDF。旋转文字按外接矩形计算，可能偏保守 |
+| `check_legend.py` | `python check_legend.py mapping.json 图.svg` | `mapping` 为 `{"legend":{"group":"legend","entries":[{"id":"legend-类别","label":"文字","color":"#1f77b4"}]},"marks":[{"prefix":"bar-","color_attr":"fill"}]}`。核对图例文字与颜色、标记颜色是否都在图例内、图例颜色是否都有标记。需要发现同色类别换色时，从源表独立增加顶层 `mark_entries`（标记 ID → 图例条目 ID）；不提供时报告 `scope=color_set_only`。只读 SVG 属性，不渲染 |
+| `check_overlap.py` | `python check_overlap.py figure.svg [--pdf figure.pdf] [--min-font-pt 6] [--overlap-ratio 0.3] [--render-dpi 144]` | 几何位置从 SVG 逐文字实际渲染，字号优先读最终 PDF；报告文字重叠、越出画布、不可见文字和过小片段。旋转文字按外接矩形计算，可能偏保守 |
 | `inspect_figure.py` | `python inspect_figure.py figure.svg --png figure.png --pdf figure.pdf --dpi 300 --report checks.json` | 报告含 `checks`、`passed`、`skipped_checks` |
 
 `check_edit.py` 只证明该渲染器在指定分辨率下的结果，不证明浏览器显示一致，也不覆盖所有 SVG 特性；本机字体影响结果。
@@ -82,7 +83,8 @@
 ## 7. 限制
 
 - 脚本只提供文件级证据，不能替代科学判断、视觉校对或平台评分。
-- `check_legend.py` 只核对图例与标记的编码是否一致，不核对数值；`check_overlap.py` 按外接矩形判断，旋转或紧排文字可能误报。
+- `check_legend.py` 的图例条目必须位于指定 `<g>` 内，SVG ID、条目 ID 和 JSON 对象键必须唯一。色样取显式 `fill`，无填充（包括 `fill="none"`）时取 `stroke`。可在映射顶层加入 `"mark_entries":{"bar-17":"legend-类别"}`。从源表的行 ID 和类别独立生成此对象，生成时检查行 ID 唯一，不得从成图或绘图循环回填。键必须恰好覆盖 `marks` 选中的所有标记，值必须引用已声明条目。`scope=per_mark` 逐项比较标记的 `color_attr` 和该条目的预期颜色。同色类别无法单凭颜色区分。省略 `mark_entries` 时 `scope=color_set_only` 仅核对图例和颜色集合，类别换色仍可通过。两种模式均不核对数值或渲染效果。
+- `check_overlap.py` 的几何位置来自 SVG 的逐文字实际渲染，字号优先来自最终 PDF 文字层；旋转或紧排文字按外接矩形计算，可能误报。SVG 转换器不支持的字体或透明属性会使检查失败而非默默通过。
 - 渲染器差异：无单位或 px 画布存在 CSS 像素与用户单位按 1pt 两种约定；部分渲染器会忽略箭头标记与虚线；字体可能被替换。
 - 位图无法恢复为可编辑图层；只有位图时新增内容放独立组，并报告原元素不可编辑的缺口。
 - PDF 底稿与原页不是逐像素一致，差异比例以报告为准。
@@ -113,6 +115,6 @@
 
 ## 9. 版本与维护
 
-- 当前版本 1.5。修订规则时同步更新 `SKILL.md` 与本文件，并重跑一次 `inspect_figure.py` 自检。
+- 当前版本 1.6。修订规则时同步更新 `SKILL.md` 与本文件，并重跑一次 `inspect_figure.py` 自检。
 - 依赖：Python 3.10+；`diagram.py`、`check_points.py`、`check_legend.py` 仅用标准库；`figure_to_svg.py`、`check_edit.py`、`check_overlap.py`、`inspect_figure.py` 需要 PyMuPDF（导入名 `pymupdf` 或 `fitz`）和 Pillow（需支持 `Image.Resampling`），`check_edit.py` 另需 lxml。脚本不联网、不安装依赖、不修改图稿。
 - 参考：SBGN Activity Flow 的终端语义、PathVisio GPML 的实体类型与线型词汇、mEPN 的边上文字标注、Okabe–Ito 配色。均为公开资料，本工具只借用概念，不实现也不输出这些格式。

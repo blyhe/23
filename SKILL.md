@@ -5,7 +5,7 @@ description: 从实际论文、数据或原始图稿制作和局部编辑生物�
 
 # 从原始材料到可复核通路图
 
-版本 1.5。关系语义借用 SBGN Activity Flow 的可辨原则，实体类型、状态和线型词汇参考 PathVisio 的 GPML，边的文字标注参考 mEPN 的做法。本工具不是完整 SBGN 或 GPML 实现，也不输出 SBGN-ML。只表达材料已有的机制，不设计实验，不补造数据。
+版本 1.6。关系语义借用 SBGN Activity Flow 的可辨原则，实体类型、状态和线型词汇参考 PathVisio 的 GPML，边的文字标注参考 mEPN 的做法。本工具不是完整 SBGN 或 GPML 实现，也不输出 SBGN-ML。只表达材料已有的机制，不设计实验，不补造数据。
 
 ## 0. 先看输入，再定路线
 
@@ -23,8 +23,8 @@ description: 从实际论文、数据或原始图稿制作和局部编辑生物�
 
 1. 先定允许修改的元素和区域，保留原稿、画布、ID、坐标系和其余部分。
 2. 原图是 PDF 时：`python figure_to_svg.py 原图.pdf --page N [--clip x0,y0,x1,y1] --dpi 150 --out original.svg --report convert.json`（页码从 1 起，裁切用 PDF 点）。文字保留为 `<text>`，每个文字和路径有稳定 ID（`text-001`、`path-001`）。`convert.json` 给出每个文字的像素包围框，以及底稿与原页的差异比例；差异来自字体替换，记录即可，不算失败。原图是位图时，底图放独立组，新增内容放可编辑组，并说明原元素不可拆。
-3. 只改允许的元素。改文字时把该 `tspan` 的 `x` 改成原来的第一个值，让渲染器自然排版。
-4. `python figure_to_svg.py --measure edited.svg --dpi 150` 量出改后文字的包围框。`plan.json` 的 `regions` 取原框与新框的并集外扩 6 像素，`allowed_ids` 只列被改的 ID，`resolution` 用 `convert.json` 的 `resolution_px`，`units` 为 `px`。区域不能覆盖其他受保护元素。
+3. 编辑前保存并冻结 `plan.json`。按任务授权、原框及周围可用空间确定 `regions`，避开受保护元素。`allowed_ids` 只列获准修改的 ID，`resolution` 用 `convert.json` 的 `resolution_px`，`units` 为 `px`。
+4. 按冻结计划编辑。改文字时把该 `tspan` 的 `x` 改成原来的第一个值，让渲染器自然排版。改后可用 `python figure_to_svg.py --measure edited.svg --dpi 150` 诊断越界，越界时调整稿件，不得据此扩大授权区。
 5. `python check_edit.py original.svg edited.svg plan.json`，要求 `ok` 为 true、区外像素为 0，并打开两份预览对照。
 
 ## B. 新画机制或通路图
@@ -35,9 +35,10 @@ description: 从实际论文、数据或原始图稿制作和局部编辑生物�
    | 材料用词 | 画法 |
    |---|---|
    | 促进、激活、增强 | 指向目标的开口箭头，标“促进” |
-   | 抑制、阻断、下调 | 目标端 T 形终点，标“抑制” |
+   | 明确抑制、阻断 | 目标端 T 形终点，按材料标注 |
+   | 下调、降低 | 标明下降的指标和条件，例如“表达量下降”。仅观察到下降时不画抑制边 |
    | 磷酸化、泛素化等修饰 | 有向边，边上写材料给出的修饰类型 |
-   | 结合、相互作用、复合物形成 | 无箭头连线，标“结合” |
+   | 结合、相互作用、复合物形成 | 按证据分别标“结合”“相互作用”或“复合物形成”。只有明确的结合证据才标“结合” |
    | 募集、招募 | 有向边，标“募集”，方向按材料 |
    | 转运、进入、输出 | 同一实体在两个区室各画一次，实心箭头连接并标“转运”；同图另有流向时改用空心箭头 |
    | 降解 | 有向边，标“降解”，产物端写材料给出的产物 |
@@ -51,13 +52,13 @@ description: 从实际论文、数据或原始图稿制作和局部编辑生物�
 ## C. 数据图
 
 1. 按列名读实际数据，不估读有表可查的数值；记录单位、归一化方式、缺失值和刻度域。
-2. 数据点与图例由同一映射生成。图例放进 `id="legend"` 的分组，条目用 `legend-类别` 作 ID，数据标记用 `bar-`、`point-` 等前缀；写好 `mapping.json` 后运行 `python check_legend.py mapping.json 图.svg`。线性圆点图用 `python check_points.py --example-mapping` 取参数样式，再 `python check_points.py 原表.csv 图.svg mapping.json`。
+2. 数据点与图例由同一映射生成。图例放进 `id="legend"` 的分组，条目用 `legend-类别` 作 ID，数据标记用 `bar-`、`point-` 等前缀；从源表的稳定标记 ID 和类别独立生成顶层 `mark_entries`（标记 ID → 图例条目 ID），不得从 SVG 颜色反推。报告 `scope=per_mark` 表示按此映射逐项核色。省略该字段则为 `scope=color_set_only`，两柱换色仍可能通过。写好 `mapping.json` 后运行 `python check_legend.py mapping.json 图.svg`。线性圆点图用 `python check_points.py --example-mapping` 取参数样式，再 `python check_points.py 原表.csv 图.svg mapping.json`。
 3. 不加材料没有的统计量或显著性标记。
 
 ## 导出与交付
 
 1. 从同一版源稿导出真实 PNG 和 PDF。优先 Inkscape：`inkscape figure.svg --export-area-page --export-dpi=300 --export-filename=figure.png` 和 `inkscape figure.svg --export-area-page --export-filename=figure.pdf`。没有时用 PyMuPDF 把 SVG 经 `convert_to_pdf()` 转成 PDF，再从 PDF 按 DPI 渲染 PNG。参数服从题面。
-2. `python inspect_figure.py figure.svg --png figure.png --pdf figure.pdf --dpi 300 --report checks.json`；题面给出字号或线宽下限时写 `profile.json` 并加 `--profile profile.json`。再运行 `python check_overlap.py figure.svg --pdf figure.pdf --min-font-pt 6` 检查文字重叠、越界和过小。然后打开预览看小字、中文、图例、箭头端、区室、遮挡和裁切。缩略图一致不能证明小字和机制正确。
+2. `python inspect_figure.py figure.svg --png figure.png --pdf figure.pdf --dpi 300 --report checks.json`；题面给出字号或线宽下限时写 `profile.json` 并加 `--profile profile.json`。再运行 `python check_overlap.py figure.svg --pdf figure.pdf --min-font-pt 6 --render-dpi 144` 检查文字重叠、越界、不可见文字和过小。然后打开预览看小字、中文、图例、箭头端、区室、遮挡和裁切。缩略图一致不能证明小字和机制正确。
 3. `/app/output/result.json` 按随案 `output_contract` 写，保留 `case_id` 和全部字段类型，路径在输出目录下可读。来源与修改记录写明输入版本、修改前后图元和检查结果，并记录核验过的关系条数、返工轮次和重导次数；人工确认只在确有人员复核时写。
 4. 保留可编辑 SVG、重绘脚本、相对路径数据、证据清单和导出检查报告。
 
