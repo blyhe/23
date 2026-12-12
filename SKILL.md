@@ -5,12 +5,52 @@ description: 从实际论文、数据或原始图稿制作和局部编辑生物�
 
 # 从原始材料到可复核通路图
 
-版本 1.3。关系语义采用 SBGN Activity Flow 的局部可辨原则，但本工具不是完整 SBGN 实现，也不输出 SBGN-ML。流程设计参考结构化节点/边模型及 SBGN 社区的分面表达。定位为已有机制的科学表达，不设计实验，不推断提高病原体危害、传播或规避检测的干预路径。对于涉及这类用途的材料，只处理版式、数据溯源和已有图稿的非操作性标注。
+版本 1.4。关系语义借用 SBGN Activity Flow 的可辨原则，本工具不是完整 SBGN 实现，也不输出 SBGN-ML。只表达材料已有的机制，不设计实验，不补造数据。
 
-1. 读取 `/input/case.json`、任务书、附件以及可用的环境资源清单。按 `output_contract` 原样保存字段与类型，保留 case_id。将每个要求对照具体产物和核对方法，在 `/app/work` 工作，在 `/app/output` 尽早保存第一份可用结果。若工单指定 figure03，从随案提供的原始生物学论文定位该图，核对正文、面板、图注、条件与修订版本，并实际查看原页。对其他指定图号采用同一流程。图号或文件名本身不能证明机制。
-2. 建立实体和关系表。实体记稳定 ID、原文名、种属、实体类型、区室、来源文件与页/面板/行列；同名基因与蛋白分 ID，复合物与成员分别记录。保持来源大小写与斜体习惯，无法消歧时保留原标注。边记起点、终点、关系、条件、证据定位和证据等级。区分直接观察、作者模型和证据不足；不同条件宜分面，不把共现图成调控。结合用无向连线并标“结合”，修饰在边上写材料支持的修饰类型，转运画同一实体跨区室的两个状态并标方向，保持来源中的膜内外拓扑。推测关系需在图面和图例同时可辨。
-3. 若任务给原图要求局改，先保留原 SVG、画布、ID、坐标系与非目标区域。仅改允许的文字、样式或元素。用 `check_edit.py 原稿.svg 新稿.svg plan.json` 核对，例如 `{"allowed_ids":["caption"],"resolution":[1000,600],"units":"px","regions":[[10,10,200,80]]}`；区域按实际变更预先指定。只有位图时用底图加可编辑覆盖层并说明局限。局改完成后以相同渲染器、画布尺寸和 DPI 重导前后稿，读取检查脚本报告的区内外变化像素数，并对照查看两份预览；验证授权区域外没有改变、区域内变化只对应指定修改。保留底图或原稿及修改计划；若源格式无法做区域差异检查，说明无法证明未修改区域保留。
-4. 新画时可直接写命名分组 SVG，保留可选中文字和稳定 ID。区室用明确边界，跨膜实体应落在对应膜边界。数据图按原表逐行映射，不估读有表可查的数值；记录归一化、单位、缺失值、刻度域。数据点与图例从同一映射生成，附缺失值图例。线性圆点图可用 `check_points.py --example-mapping` 取得参数样式并用 `check_points.py 原表.csv 图.svg mapping.json` 检查。其他图型直接核对图元和原始数值。
-5. 对只含流向、影响、抑制和关联的简图，可用标准库工具 `python diagram.py compile spec.json figure.svg`，随后用 `python diagram.py check spec.json figure.svg` 独立检查几何。演示规格：`{"nodes":[{"id":"a","label":"信号 A","evidence":"示例材料第 1 行"},{"id":"b","label":"响应 B","evidence":"示例材料第 1 行"}],"edges":[{"id":"e","label":"促进","source":"a","target":"b","type":"positive influence","evidence":"示例材料第 1 行"}]}`。结果是可编辑的双节点图；`flow`、`inhibition`、`association` 分别画实心箭头、T 端和无箭头线。真实有向环允许在返回边加 `feedback:true`；树形分组用 `groups` 数组，每组含 `id,label,evidence,members`。复杂修饰、多重归属、定位和证据差异请改用自定义 SVG，不得压缩为错误的四种关系。`compile` 将边的 `label` 和 `evidence` 保存在元数据中。需要在印刷件显示关系原文时，另运行 `python diagram.py publish spec.json publication.svg`。它先按 `compile` 的规则生成并严格校验基础图，再在图下按规格顺序为每条边追加可编辑文字，依次列出边的证据来源、起点标签、关系原文和终点标签。无向关联的两个节点均标为“端点”。长文字自动折行，可按 `legend-边ID` 定位单条记录；无边时直接输出基础图。`check` 只接受基础图的严格 SVG 子集，会拒绝带清单的出版稿；出版稿使用 `python diagram.py check-publish spec.json publication.svg` 独立核对每行来源和关系文字。导出前必须再做真实 PDF/PNG 目视检查，检查器还会核对本工具生成的清单文字是否越界、行间是否重叠，以及是否出现未经支持的隐藏样式。它不会打开引文或判定科研关系。逐条回查最终图中表达科学关系的边。实际打开所引的文件、页或面板，将证据定位与图上两端、方向、关系类型和适用条件对照。同页可一次查看并记录多条边。核验结果与证据等级分开记录：已核实引文的关系仍可能只是作者推测。找不到原件时列入缺失表。同条件的来源对同一关系给出相反结论时，分别列出两个定位和原文，不在主图画成已经确定的单向作用。标明受影响的边及部分完成状态，保留其余有证据的图层。
-6. 从同一版源稿用可用渲染器导出 PNG/PDF，如 `inkscape figure.svg --export-area-page --export-dpi=300 --export-filename=figure.png` 与 `inkscape figure.svg --export-area-page --export-filename=figure.pdf`。参数服从题面。备选 PyMuPDF 将 SVG 用 `convert_to_pdf()` 转成 PDF，再从 PDF 按实际 DPI 渲染 PNG。保留可编辑 SVG、重绘脚本、相对路径数据和证据清单。运行 `python inspect_figure.py figure.svg --png figure.png --pdf figure.pdf --dpi 300 --report checks.json`，再实际打开预览核对小字、中文、图例、箭头端、区室、遮挡和裁切。记录真实尺寸、字体、导出器和版本。缩略图一致不能证明小字和机制准确。
-7. 交付前对照实体、关系及数据清单逐项检查最终图。将 `/app/output/result.json` 写为随案 `output_contract` 要求的结构，保留原始 `case_id` 和所有约定字段及类型。核对每条交付路径在输出目录下可读。来源与修改记录写明输入版本、修改前后图元和检查结果；人工确认仅在确有人员复核时记录。按目标规格记录色彩空间与实际检查方法。复制入口与声明依赖到空目录重绘，并做一次标签改动验证。材料缺失、矛盾和导出失败分别报告；保留成功交付的部分。工具路径以本 Skill 所在目录为基准（平台 `/skills/weekly-skill`）。Python 3.10+，核心编译及散点核对只需标准库；图像核对需 Pillow、PyMuPDF，局改核对另需 lxml。四个脚本均为本作品随附的本地 Python 工具。运行时先核对 `environment/resources.yaml` 和可用模块；自行配置环境时可用 `python -m pip install PyMuPDF Pillow lxml` 安装导出和局改检查依赖。缺依赖时记录替代检查及缺口。
+## 0. 先看输入，再定路线
+
+读 `/input/case.json`、任务书和附件，保留 `case_id` 与 `output_contract` 的全部字段和类型。工作文件写 `/app/work`，成品写 `/app/output`，先存一份可用结果再改进。任务指定图号（如 figure03）时，从随案论文定位该图，核对正文、面板、图注、条件和修订版本，并实际查看原页；图号或文件名不能证明机制。
+
+按材料选一条路线：
+
+- **A 原图局部修改**：任务给了原图，要求只改其中一处。
+- **B 新画机制或通路图**：从论文正文、图注或文字描述重建。
+- **C 数据图**：有数据表，要按数值出图。
+
+原图是 PDF 或位图时，先转成可编辑底稿再改，见 A2。
+
+## A. 原图局部修改
+
+1. 先定允许修改的元素和区域，保留原稿、画布、ID、坐标系和其余部分。
+2. 原图是 PDF 时：`python figure_to_svg.py 原图.pdf --page N [--clip x0,y0,x1,y1] --dpi 150 --out original.svg --report convert.json`（页码从 1 起，裁切用 PDF 点）。文字保留为 `<text>`，每个文字和路径有稳定 ID（`text-001`、`path-001`）。`convert.json` 给出每个文字的像素包围框，以及底稿与原页的差异比例；差异来自字体替换，记录即可，不算失败。原图是位图时，底图放独立组，新增内容放可编辑组，并说明原元素不可拆。
+3. 只改允许的元素。改文字时把该 `tspan` 的 `x` 改成原来的第一个值，让渲染器自然排版。
+4. `python figure_to_svg.py --measure edited.svg --dpi 150` 量出改后文字的包围框。`plan.json` 的 `regions` 取原框与新框的并集外扩 6 像素，`allowed_ids` 只列被改的 ID，`resolution` 用 `convert.json` 的 `resolution_px`，`units` 为 `px`。区域不能覆盖其他受保护元素。
+5. `python check_edit.py original.svg edited.svg plan.json`，要求 `ok` 为 true、区外像素为 0，并打开两份预览对照。
+
+## B. 新画机制或通路图
+
+1. 建实体表和关系表。实体记稳定 ID、原文名、种属、类型、区室、来源位置；同名基因与蛋白分开，复合物与成员分开，保持来源的大小写和斜体习惯。边记起点、终点、关系、条件、证据定位和证据等级。区分直接观察、作者模型和证据不足；材料只支持共现时不画成调控。结合用无向线并标“结合”，修饰在边上写材料给出的修饰类型，转运画同一实体跨区室的两个状态并标方向，跨膜实体落在膜边界上，保持来源的膜内外拓扑。
+2. 逐条回查最终图中每条科学关系：打开所引的文件、页或面板，核对两端、方向、关系类型和适用条件；同页可一次看完并记录多条。核验结果与证据等级分开记，已核实引文的关系仍可能只是作者推测。找不到原件的列入缺失表；同条件下来源结论相反时两处都列，主图不画成已确定的单向作用。
+3. 只含流向、促进、抑制、关联的简图用标准库工具：`python diagram.py compile spec.json figure.svg`，再 `python diagram.py check spec.json figure.svg`。需要在印刷件显示关系原文时用 `python diagram.py publish spec.json publication.svg`，并用 `python diagram.py check-publish spec.json publication.svg` 核对。复杂修饰、多重归属、定位和证据差异直接写命名分组 SVG，保留 `<text>` 和稳定 ID，不要压成四种关系。
+4. 图例与数据编码用同一张映射表生成：颜色、线宽、节点大小、形状各编码什么，缺失值怎么画，证据等级怎么区分。图例项与图面逐项一致。
+
+## C. 数据图
+
+1. 按列名读实际数据，不估读有表可查的数值；记录单位、归一化方式、缺失值和刻度域。
+2. 数据点与图例由同一映射生成。线性圆点图用 `python check_points.py --example-mapping` 取参数样式，再 `python check_points.py 原表.csv 图.svg mapping.json`。
+3. 不加材料没有的统计量或显著性标记。
+
+## 导出与交付
+
+1. 从同一版源稿导出真实 PNG 和 PDF。优先 Inkscape：`inkscape figure.svg --export-area-page --export-dpi=300 --export-filename=figure.png` 和 `inkscape figure.svg --export-area-page --export-filename=figure.pdf`。没有时用 PyMuPDF 把 SVG 经 `convert_to_pdf()` 转成 PDF，再从 PDF 按 DPI 渲染 PNG。参数服从题面。
+2. `python inspect_figure.py figure.svg --png figure.png --pdf figure.pdf --dpi 300 --report checks.json`，再打开预览检查小字、中文、图例、箭头端、区室、遮挡和裁切。缩略图一致不能证明小字和机制正确。
+3. `/app/output/result.json` 按随案 `output_contract` 写，保留 `case_id` 和全部字段类型，路径在输出目录下可读。来源与修改记录写明输入版本、修改前后图元和检查结果；人工确认只在确有人员复核时写。
+4. 保留可编辑 SVG、重绘脚本、相对路径数据、证据清单和导出检查报告。
+
+## 工具与依赖
+
+工具都在本 Skill 目录（平台 `/skills/weekly-skill`）。Python 3.10+；`diagram.py`、`check_points.py` 只需标准库；`figure_to_svg.py`、`check_edit.py`、`inspect_figure.py` 需要 PyMuPDF 和 Pillow，`check_edit.py` 另需 lxml。运行时先核对 `environment/resources.yaml` 和可用模块；自行配置时用 `python -m pip install PyMuPDF Pillow lxml`。缺依赖时记录替代检查和缺口，不把未检查项写成通过。
+
+## 预算与失败处理
+
+平台预算有限。先交付最小可用集（源稿、PNG、PDF、`result.json`、证据清单），再补检查和搬移复验。材料缺失、证据矛盾、导出失败分别报告，并保留已成功的部分。完整方法、字段、限制和自查见 `references/method.md`，最小调用示例见 `references/minimal-example.md`。
